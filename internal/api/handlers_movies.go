@@ -154,9 +154,10 @@ func (s *server) handleRequestMovie(w http.ResponseWriter, r *http.Request) {
 // movieDetail is a movie with its search results and history.
 type movieDetail struct {
 	movieView
-	Releases  []store.Release        `json:"releases"`
-	Attempts  []store.Attempt        `json:"attempts"`
-	Blocklist []store.BlocklistEntry `json:"blocklist"`
+	ProfileWords profileWords           `json:"profileWords"`
+	Releases     []store.Release        `json:"releases"`
+	Attempts     []store.Attempt        `json:"attempts"`
+	Blocklist    []store.BlocklistEntry `json:"blocklist"`
 }
 
 func (s *server) handleGetMovie(w http.ResponseWriter, r *http.Request) {
@@ -185,6 +186,10 @@ func (s *server) handleGetMovie(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := movieDetail{movieView: mv}
+	if d.ProfileWords, err = s.profileWords(r.Context(), m.ProfileID); err != nil {
+		s.internalError(w, "read profile", err)
+		return
+	}
 	if d.Releases, err = s.Store.Releases(r.Context(), id); err != nil {
 		s.internalError(w, "read releases", err)
 		return

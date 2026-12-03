@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { DeleteTrigger, Episode, EpisodeDetail, EpisodeDownload, Series, SeriesDetail, SeriesSettings, ShowResult } from './types'
+import type { DeleteTrigger, Episode, EpisodeDetail, EpisodeDownload, Series, SeriesDetail, SeriesSettings, ShowResult, WordOverrides } from './types'
 
 export const seriesKeys = {
   all: ['series'] as const,
@@ -66,6 +66,11 @@ export const useRestoreSeries = () => useSeriesMutation((tmdbId: number) => api<
 
 export const useUpdateSeries = () =>
   useSeriesMutation((v: { id: number; settings: SeriesSettings }) => api<SeriesDetail>(`/series/${v.id}`, { method: 'PUT', body: v.settings }))
+
+export const useSetSeriesWordOverrides = () =>
+  useSeriesMutation((v: { id: number; overrides: WordOverrides }) =>
+    api<SeriesDetail>(`/series/${v.id}/word-overrides`, { method: 'PUT', body: v.overrides }),
+  )
 
 export function useDeleteSeries() {
   const qc = useQueryClient()

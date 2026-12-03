@@ -231,14 +231,11 @@ func titles(se store.Series) []string {
 	return out
 }
 
+// profile returns the rules for a series: its quality profile with the
+// series' word overrides applied.
 func (m *Manager) profile(ctx context.Context, se store.Series) (release.Profile, error) {
-	if se.ProfileID > 0 {
-		if p, err := m.store.Profile(ctx, se.ProfileID); err == nil {
-			return p.Config, nil
-		}
-	}
-	p, err := m.store.DefaultProfile(ctx)
-	return p.Config, err
+	p, err := movies.BaseProfile(ctx, m.store, se.ProfileID)
+	return se.WordOverrides.Apply(p.Config), err
 }
 
 func (m *Manager) pickNext(ctx context.Context, e store.Episode, round int) error {

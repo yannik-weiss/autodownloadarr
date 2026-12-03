@@ -7,6 +7,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/shyper/autodownloadarr/internal/release"
 )
 
 // Episode states beyond the movie states (searching, waiting, queued,
@@ -25,34 +27,36 @@ const (
 
 // Series is a requested TV series.
 type Series struct {
-	Genres          []string   `json:"genres"`
-	ID              int64      `json:"id"`
-	TMDBID          int        `json:"tmdbId"`
-	TVDBID          int        `json:"tvdbId"`
-	IMDbID          string     `json:"imdbId"`
-	Title           string     `json:"title"`
-	OriginalTitle   string     `json:"originalTitle"`
-	Year            int        `json:"year"`
-	Overview        string     `json:"overview"`
-	PosterPath      string     `json:"posterPath"`
-	Status          string     `json:"status"`
-	Runtime         int        `json:"runtime"`
-	AltTitles       []string   `json:"altTitles"`
-	ProfileID       int64      `json:"profileId"`
-	RequestedBy     int64      `json:"requestedBy"`
-	RequestedByName string     `json:"requestedByName,omitempty"`
-	Seasons         []int      `json:"seasons"`       // empty: all seasons
-	FutureSeasons   bool       `json:"futureSeasons"` // also seasons after KnownSeasons
-	KnownSeasons    int        `json:"knownSeasons"`  // highest season when the selection was made
-	StartSeason     int        `json:"startSeason"`
-	StartEpisode    int        `json:"startEpisode"`
-	WindowSize      int        `json:"windowSize"`
-	DeleteTrigger   string     `json:"deleteTrigger"`
-	TriggerValue    int        `json:"triggerValue"`
-	Keep            bool       `json:"keep"`
-	Paused          bool       `json:"paused"`
-	Folder          string     `json:"folder"`
-	RefreshedAt     *time.Time `json:"refreshedAt,omitempty"`
+	Genres        []string `json:"genres"`
+	ID            int64    `json:"id"`
+	TMDBID        int      `json:"tmdbId"`
+	TVDBID        int      `json:"tvdbId"`
+	IMDbID        string   `json:"imdbId"`
+	Title         string   `json:"title"`
+	OriginalTitle string   `json:"originalTitle"`
+	Year          int      `json:"year"`
+	Overview      string   `json:"overview"`
+	PosterPath    string   `json:"posterPath"`
+	Status        string   `json:"status"`
+	Runtime       int      `json:"runtime"`
+	AltTitles     []string `json:"altTitles"`
+	ProfileID     int64    `json:"profileId"`
+	// WordOverrides replaces word rules of the profile for this series.
+	WordOverrides   release.WordOverrides `json:"wordOverrides"`
+	RequestedBy     int64                 `json:"requestedBy"`
+	RequestedByName string                `json:"requestedByName,omitempty"`
+	Seasons         []int                 `json:"seasons"`       // empty: all seasons
+	FutureSeasons   bool                  `json:"futureSeasons"` // also seasons after KnownSeasons
+	KnownSeasons    int                   `json:"knownSeasons"`  // highest season when the selection was made
+	StartSeason     int                   `json:"startSeason"`
+	StartEpisode    int                   `json:"startEpisode"`
+	WindowSize      int                   `json:"windowSize"`
+	DeleteTrigger   string                `json:"deleteTrigger"`
+	TriggerValue    int                   `json:"triggerValue"`
+	Keep            bool                  `json:"keep"`
+	Paused          bool                  `json:"paused"`
+	Folder          string                `json:"folder"`
+	RefreshedAt     *time.Time            `json:"refreshedAt,omitempty"`
 	// ExpiredAt is set when the files were removed because nobody watched
 	// the series; it can be downloaded again from the last position.
 	ExpiredAt *time.Time `json:"expiredAt,omitempty"`
@@ -126,16 +130,16 @@ func (e Episode) Before(o Episode) bool {
 const seriesColumns = `id, tmdb_id, tvdb_id, imdb_id, title, original_title, year, overview, poster_path, status, runtime, genres, alt_titles,
 	COALESCE(profile_id, 0), COALESCE(requested_by, 0), COALESCE((SELECT username FROM users WHERE id = series.requested_by), ''),
 	seasons, future_seasons, known_seasons, start_season, start_episode, window_size, delete_trigger, trigger_value, keep, paused,
-	folder, refreshed_at, expired_at, unwanted_at, created_at`
+	folder, refreshed_at, expired_at, unwanted_at, word_overrides, created_at`
 
 func scanSeries(row interface{ Scan(...any) error }) (Series, error) {
 	var s Series
-	var alt, seasons, genres string
+	var alt, seasons, genres, overrides string
 	var refreshed, expired, unwanted sql.NullInt64
 	var created int64
 	err := row.Scan(&s.ID, &s.TMDBID, &s.TVDBID, &s.IMDbID, &s.Title, &s.OriginalTitle, &s.Year, &s.Overview, &s.PosterPath,
 		&s.Status, &s.Runtime, &genres, &alt, &s.ProfileID, &s.RequestedBy, &s.RequestedByName, &seasons, &s.FutureSeasons, &s.KnownSeasons, &s.StartSeason, &s.StartEpisode, &s.WindowSize, &s.DeleteTrigger,
-		&s.TriggerValue, &s.Keep, &s.Paused, &s.Folder, &refreshed, &expired, &unwanted, &created)
+		&s.TriggerValue, &s.Keep, &s.Paused, &s.Folder, &refreshed, &expired, &unwanted, &overrides, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Series{}, ErrNotFound
 	}
@@ -151,6 +155,7 @@ func scanSeries(row interface{ Scan(...any) error }) (Series, error) {
 	if s.Seasons == nil {
 		s.Seasons = []int{}
 	}
+	s.WordOverrides = decodeOverrides(overrides)
 	s.RefreshedAt = nullTime(refreshed)
 	s.ExpiredAt = nullTime(expired)
 	s.UnwantedAt = nullTime(unwanted)
@@ -222,6 +227,16 @@ func (s *Store) SeriesList(ctx context.Context) ([]Series, error) {
 		out = append(out, se)
 	}
 	return out, rows.Err()
+}
+
+// SetSeriesWordOverrides stores the word rules that replace those of the
+// series' profile.
+func (s *Store) SetSeriesWordOverrides(ctx context.Context, id int64, o release.WordOverrides) error {
+	enc, err := encodeOverrides(o)
+	if err != nil {
+		return err
+	}
+	return affected(s.db.ExecContext(ctx, `UPDATE series SET word_overrides = ?, updated_at = ? WHERE id = ?`, enc, s.ms(), id))
 }
 
 // UpdateSeries writes the settings and metadata of a series.

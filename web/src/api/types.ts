@@ -158,6 +158,15 @@ export type ProfileConfig = {
 }
 export type Profile = { id: number; name: string; config: ProfileConfig; default: boolean }
 
+/** Word rules that replace those of the profile for one movie or series; a missing field keeps the profile's rule. */
+export type WordOverrides = {
+  required?: { words: string[]; mode: 'any' | 'all' }
+  forbidden?: string[]
+  preferred?: WordScore[]
+}
+/** The word rules of a title's quality profile. */
+export type ProfileWords = Pick<ProfileConfig, 'requiredWords' | 'requiredMode' | 'forbiddenWords' | 'preferredWords'> & { name: string }
+
 export type ArchivePassword = { id: number; password: string; hits: number }
 export type Onboarding = { done: string[]; finished: boolean }
 
@@ -174,6 +183,7 @@ export type MovieState =
 
 export type Movie = {
   genres?: string[]
+  wordOverrides?: WordOverrides
   id: number
   tmdbId: number
   imdbId: string
@@ -229,7 +239,7 @@ export type Attempt = {
 
 export type BlocklistEntry = { id: number; title: string; reason: string; message: string; createdAt: string }
 
-export type MovieDetail = Movie & { releases: Release[]; attempts: Attempt[]; blocklist: BlocklistEntry[] }
+export type MovieDetail = Movie & { profileWords: ProfileWords; releases: Release[]; attempts: Attempt[]; blocklist: BlocklistEntry[] }
 
 export type SearchResult = {
   tmdbId: number
@@ -291,6 +301,7 @@ export type EpisodeState = MovieState | 'pending' | 'skipped'
 
 export type Series = {
   createdAt: string
+  wordOverrides?: WordOverrides
   latestAvailableAt?: string
   genres?: string[]
   id: number
@@ -345,7 +356,7 @@ export type Episode = {
 
 export type EpisodeViewer = { userId: number; userName: string; progress: number; watched: boolean }
 
-export type SeriesDetail = Series & { episodes: Episode[] }
+export type SeriesDetail = Series & { profileWords: ProfileWords; episodes: Episode[] }
 export type EpisodeDetail = Episode & { releases: Release[]; attempts: Attempt[]; blocklist: BlocklistEntry[] }
 export type EpisodeDownload = {
   episodeId: number

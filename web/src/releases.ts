@@ -1,4 +1,4 @@
-import type { Attempt, EpisodeState, Release } from './api/types'
+import type { Attempt, EpisodeState, Release, WordOverrides } from './api/types'
 
 export type ReleaseMark = { kind: 'loaded' | 'loading' } | { kind: 'failed'; errorKind: string } | null
 
@@ -28,4 +28,9 @@ export function releaseRowTone(r: Release, mark: ReleaseMark) {
   if (mark?.kind === 'loaded' || mark?.kind === 'loading') return 'bg-accent-soft/40'
   if (mark?.kind === 'failed' || r.blocklisted || r.rejected) return 'text-muted'
   return ''
+}
+
+/** The number of word rules a title overrides. */
+export function overrideCount(o?: WordOverrides): number {
+  return o ? [o.required, o.forbidden, o.preferred].filter((x) => x !== undefined).length : 0
 }

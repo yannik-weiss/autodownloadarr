@@ -23,3 +23,16 @@ export function splitList(s: string): string[] {
     .map((x) => x.trim())
     .filter(Boolean)
 }
+
+/** Formats scored words as "term=score, …". */
+export function wordsToText(ws: { term: string; score: number }[]): string {
+  return ws.map((w) => `${w.term}=${w.score}`).join(', ')
+}
+
+/** Parses "term=score, …"; a missing score counts 10. */
+export function textToWords(s: string): { term: string; score: number }[] {
+  return splitList(s).map((part) => {
+    const [term = '', score] = part.split('=')
+    return { term: term.trim(), score: Number(score) || 10 }
+  })
+}

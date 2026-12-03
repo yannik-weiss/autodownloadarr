@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Attempt, Release } from './api/types'
-import { releaseMark } from './releases'
+import { overrideCount, releaseMark } from './releases'
 
 const release = (title: string): Release => ({
   id: 1,
@@ -52,5 +52,13 @@ describe('releaseMark', () => {
     expect(releaseMark(first, current, attempts)).toEqual({ kind: 'loaded' })
     expect(releaseMark(second, current, attempts)).toEqual({ kind: 'failed', errorKind: 'incomplete' })
     expect(releaseMark({ ...first, releaseKey: '' }, { ...current, releaseKey: '' }, [])).toBeNull()
+  })
+})
+
+describe('overrideCount', () => {
+  it('counts the overridden rules', () => {
+    expect(overrideCount(undefined)).toBe(0)
+    expect(overrideCount({})).toBe(0)
+    expect(overrideCount({ forbidden: [], required: { words: ['Japanese'], mode: 'any' } })).toBe(2)
   })
 })

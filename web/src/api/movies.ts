@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { Download, Movie, MovieDetail, SearchResult } from './types'
+import type { Download, Movie, MovieDetail, SearchResult, WordOverrides } from './types'
 
 export const movieKeys = {
   all: ['movies'] as const,
@@ -70,3 +70,8 @@ export function useDeleteMovie() {
 export const useRemoveBlocklist = () => useMovieMutation((id: number) => api<void>(`/blocklist/${id}`, { method: 'DELETE' }))
 
 export const useReportMovieRelease = () => useMovieMutation((v: { id: number; releaseKey: string }) => api<Movie>(`/movies/${v.id}/report`, { method: 'POST', body: { releaseKey: v.releaseKey } }))
+
+export const useSetMovieWordOverrides = () =>
+  useMovieMutation((v: { id: number; overrides: WordOverrides }) =>
+    api<MovieDetail>(`/movies/${v.id}/word-overrides`, { method: 'PUT', body: v.overrides }),
+  )

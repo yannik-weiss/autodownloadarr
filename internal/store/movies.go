@@ -5,9 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/shyper/autodownloadarr/internal/release"
 )
 
 // Movie states.
@@ -45,35 +48,37 @@ func Refetchable(reason string) bool {
 
 // Movie is a requested movie.
 type Movie struct {
-	Genres             []string   `json:"genres"`
-	ID                 int64      `json:"id"`
-	TMDBID             int        `json:"tmdbId"`
-	IMDbID             string     `json:"imdbId"`
-	Title              string     `json:"title"`
-	OriginalTitle      string     `json:"originalTitle"`
-	Year               int        `json:"year"`
-	Overview           string     `json:"overview"`
-	PosterPath         string     `json:"posterPath"`
-	Runtime            int        `json:"runtime"`
-	AltTitles          []string   `json:"altTitles"`
-	ProfileID          int64      `json:"profileId"`
-	RequestedBy        int64      `json:"requestedBy"`
-	RequestedByName    string     `json:"requestedByName,omitempty"`
-	State              string     `json:"state"`
-	Keep               bool       `json:"keep"`
-	Attempts           int        `json:"attempts"`
-	LastError          string     `json:"lastError"`
-	NextSearchAt       *time.Time `json:"nextSearchAt,omitempty"`
-	ReleaseFingerprint string     `json:"-"`
-	ReleaseKey         string     `json:"releaseKey"`
-	ReleaseTitle       string     `json:"releaseTitle"`
-	Folder             string     `json:"folder"`
-	MediaKey           string     `json:"mediaKey"`
-	AvailableAt        *time.Time `json:"availableAt,omitempty"`
-	StartedAt          *time.Time `json:"startedAt,omitempty"`
-	WatchedAt          *time.Time `json:"watchedAt,omitempty"`
-	DeleteAt           *time.Time `json:"deleteAt,omitempty"`
-	DeleteNotBefore    *time.Time `json:"-"` // deadline retained across repeat viewings
+	Genres        []string `json:"genres"`
+	ID            int64    `json:"id"`
+	TMDBID        int      `json:"tmdbId"`
+	IMDbID        string   `json:"imdbId"`
+	Title         string   `json:"title"`
+	OriginalTitle string   `json:"originalTitle"`
+	Year          int      `json:"year"`
+	Overview      string   `json:"overview"`
+	PosterPath    string   `json:"posterPath"`
+	Runtime       int      `json:"runtime"`
+	AltTitles     []string `json:"altTitles"`
+	ProfileID     int64    `json:"profileId"`
+	// WordOverrides replaces word rules of the profile for this movie.
+	WordOverrides      release.WordOverrides `json:"wordOverrides"`
+	RequestedBy        int64                 `json:"requestedBy"`
+	RequestedByName    string                `json:"requestedByName,omitempty"`
+	State              string                `json:"state"`
+	Keep               bool                  `json:"keep"`
+	Attempts           int                   `json:"attempts"`
+	LastError          string                `json:"lastError"`
+	NextSearchAt       *time.Time            `json:"nextSearchAt,omitempty"`
+	ReleaseFingerprint string                `json:"-"`
+	ReleaseKey         string                `json:"releaseKey"`
+	ReleaseTitle       string                `json:"releaseTitle"`
+	Folder             string                `json:"folder"`
+	MediaKey           string                `json:"mediaKey"`
+	AvailableAt        *time.Time            `json:"availableAt,omitempty"`
+	StartedAt          *time.Time            `json:"startedAt,omitempty"`
+	WatchedAt          *time.Time            `json:"watchedAt,omitempty"`
+	DeleteAt           *time.Time            `json:"deleteAt,omitempty"`
+	DeleteNotBefore    *time.Time            `json:"-"` // deadline retained across repeat viewings
 	// HoldUntil is how long viewers who are still watching keep the movie.
 	HoldUntil *time.Time `json:"holdUntil,omitempty"`
 	// UnwantedAt is when the last viewer left; read-only, kept by the
@@ -105,16 +110,16 @@ type WatchBase struct {
 const movieColumns = `id, tmdb_id, imdb_id, title, original_title, year, overview, poster_path, runtime, genres, alt_titles,
 	COALESCE(profile_id, 0), COALESCE(requested_by, 0), COALESCE((SELECT username FROM users WHERE id = movies.requested_by), ''),
 	state, keep, attempts, last_error, next_search_at, release_key, release_fingerprint, release_title, folder, media_key,
-	available_at, watched_at, delete_at, started_at, progress, base_set, base_views, base_offset, base_account, delete_not_before, hold_until, delete_reason, unwanted_at, created_at, updated_at`
+	available_at, watched_at, delete_at, started_at, progress, base_set, base_views, base_offset, base_account, delete_not_before, hold_until, delete_reason, unwanted_at, word_overrides, created_at, updated_at`
 
 func scanMovie(row interface{ Scan(...any) error }) (Movie, error) {
 	var m Movie
-	var alt, genres string
+	var alt, genres, overrides string
 	var next, avail, watched, del, started, floor, hold, unwanted sql.NullInt64
 	var created, updated int64
 	err := row.Scan(&m.ID, &m.TMDBID, &m.IMDbID, &m.Title, &m.OriginalTitle, &m.Year, &m.Overview, &m.PosterPath, &m.Runtime, &genres, &alt,
 		&m.ProfileID, &m.RequestedBy, &m.RequestedByName, &m.State, &m.Keep, &m.Attempts, &m.LastError, &next, &m.ReleaseKey, &m.ReleaseFingerprint, &m.ReleaseTitle, &m.Folder, &m.MediaKey,
-		&avail, &watched, &del, &started, &m.Progress, &m.Base.Set, &m.Base.Views, &m.Base.Offset, &m.Base.Account, &floor, &hold, &m.DeleteReason, &unwanted, &created, &updated)
+		&avail, &watched, &del, &started, &m.Progress, &m.Base.Set, &m.Base.Views, &m.Base.Offset, &m.Base.Account, &floor, &hold, &m.DeleteReason, &unwanted, &overrides, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Movie{}, ErrNotFound
 	}
@@ -126,6 +131,7 @@ func scanMovie(row interface{ Scan(...any) error }) (Movie, error) {
 	if m.AltTitles == nil {
 		m.AltTitles = []string{}
 	}
+	m.WordOverrides = decodeOverrides(overrides)
 	m.NextSearchAt, m.AvailableAt, m.WatchedAt, m.DeleteAt = nullTime(next), nullTime(avail), nullTime(watched), nullTime(del)
 	m.StartedAt = nullTime(started)
 	m.DeleteNotBefore = nullTime(floor)
@@ -219,6 +225,38 @@ func (s *Store) UpdateMovie(ctx context.Context, m Movie) error {
 		m.Base.Views, m.Base.Offset, m.Base.Account, timeArg(m.DeleteNotBefore), timeArg(m.HoldUntil), m.DeleteReason, s.ms(), m.ID))
 }
 
+// SetMovieWordOverrides stores the word rules that replace those of the
+// movie's profile.
+func (s *Store) SetMovieWordOverrides(ctx context.Context, id int64, o release.WordOverrides) error {
+	enc, err := encodeOverrides(o)
+	if err != nil {
+		return err
+	}
+	return affected(s.db.ExecContext(ctx, `UPDATE movies SET word_overrides = ?, updated_at = ? WHERE id = ?`, enc, s.ms(), id))
+}
+
+// encodeOverrides validates o and returns its stored form ("" when nothing
+// is overridden).
+func encodeOverrides(o release.WordOverrides) (string, error) {
+	o = o.Normalized()
+	if err := o.Validate(); err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	if o.IsZero() {
+		return "", nil
+	}
+	b, err := json.Marshal(o)
+	return string(b), err
+}
+
+func decodeOverrides(enc string) release.WordOverrides {
+	var o release.WordOverrides
+	if enc != "" {
+		_ = json.Unmarshal([]byte(enc), &o)
+	}
+	return o
+}
+
 // DeleteMovie removes a movie and its history.
 func (s *Store) DeleteMovie(ctx context.Context, id int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -304,6 +342,30 @@ func (s *Store) ReplaceReleasesOf(ctx context.Context, o Owner, rels []Release) 
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			o.ID, indexer, r.IndexerName, r.GUID, r.Title, r.Size, r.NZBURL, timeArg(r.PublishedAt), r.Grabs, r.Passworded,
 			r.Fingerprint, r.Score, r.Rejected, now); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// RescoreReleasesOf replaces the verdicts of the stored releases of a movie
+// or episode, e.g. after its rules changed.
+func (s *Store) RescoreReleasesOf(ctx context.Context, o Owner, verdict func(Release) (score int, rejected string)) error {
+	rels, err := s.ReleasesOf(ctx, o)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, r := range rels {
+		score, rejected := verdict(r)
+		if score == r.Score && rejected == r.Rejected {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE releases SET score = ?, rejected = ? WHERE id = ?`, score, rejected, r.ID); err != nil {
 			return err
 		}
 	}

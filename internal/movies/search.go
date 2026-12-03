@@ -183,18 +183,26 @@ func titles(mv store.Movie) []string {
 	return out
 }
 
+// profile returns the rules for a movie: its quality profile with the
+// movie's word overrides applied.
 func (m *Manager) profile(ctx context.Context, mv store.Movie) (release.Profile, error) {
-	if mv.ProfileID > 0 {
-		p, err := m.store.Profile(ctx, mv.ProfileID)
+	p, err := BaseProfile(ctx, m.store, mv.ProfileID)
+	return mv.WordOverrides.Apply(p.Config), err
+}
+
+// BaseProfile returns the quality profile with the ID, or the default
+// profile if it is not set or no longer exists.
+func BaseProfile(ctx context.Context, st *store.Store, id int64) (store.Profile, error) {
+	if id > 0 {
+		p, err := st.Profile(ctx, id)
 		if err == nil {
-			return p.Config, nil
+			return p, nil
 		}
 		if !errors.Is(err, store.ErrNotFound) {
-			return release.Profile{}, err
+			return store.Profile{}, err
 		}
 	}
-	p, err := m.store.DefaultProfile(ctx)
-	return p.Config, err
+	return st.DefaultProfile(ctx)
 }
 
 // pickNext queues the best stored release that is acceptable and not

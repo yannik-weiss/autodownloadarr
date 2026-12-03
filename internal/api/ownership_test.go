@@ -48,6 +48,8 @@ func TestSharedLibraryOwnership(t *testing.T) {
 		{"POST", "/api/v1/movies", map[string]int{"tmdbId": 123}},
 		{"DELETE", fmt.Sprintf("/api/v1/series/%d", se.ID), nil},
 		{"PUT", fmt.Sprintf("/api/v1/series/%d", se.ID), map[string]bool{"paused": true}},
+		{"PUT", fmt.Sprintf("/api/v1/series/%d/word-overrides", se.ID), map[string]any{"forbidden": []string{}}},
+		{"PUT", fmt.Sprintf("/api/v1/movies/%d/word-overrides", mv.ID), map[string]any{"forbidden": []string{}}},
 		{"POST", fmt.Sprintf("/api/v1/episodes/%d/search", eps[0].ID), nil},
 		{"POST", fmt.Sprintf("/api/v1/episodes/%d/skip", eps[0].ID), nil},
 	} {

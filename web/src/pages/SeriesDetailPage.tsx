@@ -13,15 +13,17 @@ import {
   useShow,
   useSkipEpisodeRelease,
   useReportEpisodeRelease,
+  useSetSeriesWordOverrides,
   useUpdateSeries,
 } from '../api/series'
 import type { DeleteTrigger, Episode, EpisodeState, EpisodeViewer, SeasonInfo, SeriesDetail } from '../api/types'
 import { DownloadProgress, Poster, Problem, ReleaseStatus, StateBadge, WatchProgress } from '../components/MovieBits'
-import { releaseMark, releaseTone } from '../releases'
+import { overrideCount, releaseMark, releaseTone } from '../releases'
 import { SeasonPicker } from '../components/SeasonPicker'
 import { TriggerFields } from '../components/TriggerFields'
 import { Alert, Badge, Button, Card, Checkbox, Spinner } from '../components/ui'
 import { Viewers } from '../components/Viewers'
+import { WordOverridesForm } from '../components/WordOverrides'
 import { formatBytes, formatDateTime } from '../format'
 import { errorMessage } from '../i18n'
 
@@ -56,6 +58,7 @@ function Detail({ s }: { s: SeriesDetail }) {
       <StatusLine s={s} />
       <Viewers kind="series" id={s.id} />
       {canManage && <SettingsSection s={s} />}
+      {canManage && <WordOverridesSection s={s} />}
       {seasons.map((season) => (
         <SeasonSection canManage={canManage} key={season} season={season} episodes={s.episodes.filter((e) => e.season === season)} defaultOpen={season === openSeason} />
       ))}
@@ -164,6 +167,24 @@ function SettingsSection({ s }: { s: SeriesDetail }) {
   return (
     <Section title={t('series.settings')} summary={`${t('series.summary.window', { count: s.windowSize })} · ${trigger}`} defaultOpen={wide()}>
       <SettingsForm s={s} />
+    </Section>
+  )
+}
+
+function WordOverridesSection({ s }: { s: SeriesDetail }) {
+  const { t } = useTranslation()
+  const save = useSetSeriesWordOverrides()
+  const count = overrideCount(s.wordOverrides)
+  return (
+    <Section title={t('wordOverrides.title')} summary={count ? t('wordOverrides.summary', { count }) : t('wordOverrides.summaryNone')} defaultOpen={false}>
+      <WordOverridesForm
+        overrides={s.wordOverrides}
+        profile={s.profileWords}
+        onSave={(overrides) => save.mutate({ id: s.id, overrides })}
+        saving={save.isPending}
+        saved={save.isSuccess}
+        error={save.error}
+      />
     </Section>
   )
 }

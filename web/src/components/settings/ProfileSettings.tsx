@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useProfiles, useSaveProfile } from '../../api/config'
-import type { Profile, ProfileConfig, WordScore } from '../../api/types'
-import { splitList } from '../../format'
+import type { Profile, ProfileConfig } from '../../api/types'
+import { splitList, textToWords, wordsToText } from '../../format'
 import { errorMessage } from '../../i18n'
 import { Alert, Button, Checkbox, Field, Input, SectionTitle, Select } from '../ui'
 
@@ -13,17 +13,6 @@ export function ProfileSettings() {
   const profile = profiles.data?.find((p) => p.default) ?? profiles.data?.[0]
   if (!profile) return null
   return <ProfileForm key={profile.id} profile={profile} />
-}
-
-function wordsToText(ws: WordScore[]) {
-  return ws.map((w) => `${w.term}=${w.score}`).join(', ')
-}
-
-function textToWords(s: string): WordScore[] {
-  return splitList(s).map((part) => {
-    const [term = '', score] = part.split('=')
-    return { term: term.trim(), score: Number(score) || 10 }
-  })
 }
 
 function ProfileForm({ profile }: { profile: Profile }) {

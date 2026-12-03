@@ -823,5 +823,18 @@
       "trakt": "Trakt",
       "auto": "Hat angefangen"
     }
+  },
+  "wordOverrides": {
+    "title": "Release-Regeln",
+    "description": "Ersetzt Wortregeln des Qualitätsprofils nur für diesen Titel. Beim Speichern werden die gefundenen Releases neu bewertet und, falls der Titel noch gebraucht wird, neu gesucht.",
+    "fromProfile": "Aus Profil „{{name}}“: {{value}}",
+    "none": "keine",
+    "override": "Überschreiben",
+    "required": "Erforderliche Wörter",
+    "forbidden": "Verbotene Wörter",
+    "preferred": "Bevorzugte Wörter",
+    "summaryNone": "Wie im Profil",
+    "summary_one": "{{count}} Regel überschrieben",
+    "summary_other": "{{count}} Regeln überschrieben"
   }
 }

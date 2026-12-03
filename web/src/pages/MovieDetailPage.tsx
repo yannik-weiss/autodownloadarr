@@ -12,11 +12,13 @@ import {
   useSearchAgain,
   useSkipRelease,
   useReportMovieRelease,
+  useSetMovieWordOverrides,
 } from '../api/movies'
 import type { MovieDetail } from '../api/types'
 import { DownloadProgress, Poster, Problem, ReleaseStatus, StateBadge, WatchProgress } from '../components/MovieBits'
 import { Alert, Badge, Button, Card, SectionTitle, Spinner } from '../components/ui'
 import { Viewers } from '../components/Viewers'
+import { WordOverridesForm } from '../components/WordOverrides'
 import { formatBytes, formatDateTime } from '../format'
 import { errorMessage } from '../i18n'
 import { releaseMark, releaseRowTone } from '../releases'
@@ -165,6 +167,8 @@ function Detail({ m }: { m: MovieDetail }) {
 
       <Viewers kind="movies" id={m.id} />
 
+      {canManage && <MovieWordOverrides m={m} />}
+
       <Card className="space-y-3">
         <SectionTitle title={t('movies.releases.title')} description={t('movies.releases.description')} />
         {m.releases.length === 0 ? (
@@ -265,5 +269,23 @@ function Detail({ m }: { m: MovieDetail }) {
         </Card>
       </div>
     </div>
+  )
+}
+
+function MovieWordOverrides({ m }: { m: MovieDetail }) {
+  const { t } = useTranslation()
+  const save = useSetMovieWordOverrides()
+  return (
+    <Card className="space-y-3">
+      <SectionTitle title={t('wordOverrides.title')} />
+      <WordOverridesForm
+        overrides={m.wordOverrides}
+        profile={m.profileWords}
+        onSave={(overrides) => save.mutate({ id: m.id, overrides })}
+        saving={save.isPending}
+        saved={save.isSuccess}
+        error={save.error}
+      />
+    </Card>
   )
 }

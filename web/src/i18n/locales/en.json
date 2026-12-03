@@ -823,5 +823,18 @@
       "trakt": "Trakt",
       "auto": "Started watching"
     }
+  },
+  "wordOverrides": {
+    "title": "Release rules",
+    "description": "Replace word rules of the quality profile for this title only. Saving re-checks the found releases and searches again if the title is still wanted.",
+    "fromProfile": "From profile “{{name}}”: {{value}}",
+    "none": "none",
+    "override": "Override",
+    "required": "Required words",
+    "forbidden": "Forbidden words",
+    "preferred": "Preferred words",
+    "summaryNone": "As in the profile",
+    "summary_one": "{{count}} rule overridden",
+    "summary_other": "{{count}} rules overridden"
   }
 }

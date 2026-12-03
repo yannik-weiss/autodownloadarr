@@ -281,7 +281,8 @@ func (s *server) handleRequestSeries(w http.ResponseWriter, r *http.Request) {
 
 type seriesDetail struct {
 	seriesView
-	Episodes []episodeView `json:"episodes"`
+	ProfileWords profileWords  `json:"profileWords"`
+	Episodes     []episodeView `json:"episodes"`
 }
 
 func (s *server) handleGetSeries(w http.ResponseWriter, r *http.Request) {
@@ -309,7 +310,12 @@ func (s *server) handleGetSeries(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "read episodes", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, seriesDetail{seriesView: v, Episodes: eps})
+	words, err := s.profileWords(r.Context(), se.ProfileID)
+	if err != nil {
+		s.internalError(w, "read profile", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, seriesDetail{seriesView: v, ProfileWords: words, Episodes: eps})
 }
 
 func (s *server) handleUpdateSeries(w http.ResponseWriter, r *http.Request) {
